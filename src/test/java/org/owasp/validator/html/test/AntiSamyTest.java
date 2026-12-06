@@ -1396,4 +1396,29 @@ static final String test33 = "<html>\n"
         assertEquals("", as.scan(test34b, policy, AntiSamy.SAX).getCleanHTML());
     }
 */
+
+    @Test
+    public void entityReferenceEncodedInHtmlAttribute() throws ScanException, PolicyException {
+        // Concern is that "&" is not being encoded and "#00058" was not being interpreted as ":"
+        // so the validations based on regexp passed and a browser would load "&:" together.
+        // All this when not using the XHTML serializer.
+        Policy revised = policy.cloneWithDirective("useXHTML","false");
+        assertThat(as.scan("<p><a href=\"javascript&#00058x=1,%61%6c%65%72%74%28%22%62%6f%6f%6d%22%29\">xss</a></p>", revised, AntiSamy.DOM).getCleanHTML(),
+                containsString("javascript&amp;#00058"));
+        assertThat(as.scan("<p><a href=\"javascript&#00058x=1,%61%6c%65%72%74%28%22%62%6f%6f%6d%22%29\">xss</a></p>", revised, AntiSamy.SAX).getCleanHTML(),
+                containsString("javascript&amp;#00058"));
+    }
+
+    @Test
+    public void encodedAmpersandEntityReferenceInHtmlAttribute() throws ScanException, PolicyException {
+        // Same concern as above, but with the ampersand itself entity encoded in the input: the parser
+        // decodes "&amp;" to "&", so it must be encoded again when the URI attribute is serialized,
+        // otherwise a browser would read "&#x3A" as ":". Only the HTML (non XHTML) serializer is affected.
+        Policy revised = policy.cloneWithDirective("useXHTML","false");
+        String input = "<p><a href=\"javascript&amp;#x3Ax=alert,x%281%29\">xss</a></p>";
+        assertThat(as.scan(input, revised, AntiSamy.DOM).getCleanHTML(), not(containsString("javascript&#x3A")));
+        assertThat(as.scan(input, revised, AntiSamy.SAX).getCleanHTML(), not(containsString("javascript&#x3A")));
+        assertThat(as.scan(input, revised, AntiSamy.DOM).getCleanHTML(), containsString("javascript&amp;#x3Ax=alert"));
+        assertThat(as.scan(input, revised, AntiSamy.SAX).getCleanHTML(), containsString("javascript&amp;#x3Ax=alert"));
+    }
 }

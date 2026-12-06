@@ -67,4 +67,20 @@ public class ASHTMLSerializer extends org.apache.xml.serialize.HTMLSerializer {
 			_printer.flush();
 	}
 
+	/**
+	 * URI attribute values are printed with entity encoding (e.g. "&amp;" becomes "&amp;amp;")
+	 * instead of being written verbatim, so that character references like "&amp;#00058"
+	 * cannot be decoded by a browser into ":" after the value has been validated.
+	 * The escaped value is printed directly, so an empty string is returned to the caller.
+	 */
+	@Override
+	protected String escapeURI(String uri) {
+		try {
+			printEscaped(uri);
+		} catch (IOException e) {
+			// The underlying printer keeps the first IOException it encounters and it is
+			// thrown again when the serialized output is flushed, so it is not lost here.
+		}
+		return "";
+	}
 }
