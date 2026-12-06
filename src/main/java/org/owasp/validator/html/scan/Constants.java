@@ -24,6 +24,8 @@
 package org.owasp.validator.html.scan;
 
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.owasp.validator.html.Policy;
 import org.owasp.validator.html.model.Attribute;
@@ -55,6 +57,23 @@ public class Constants {
     static final Set<String> RAW_TEXT_ELEMENTS = Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
         "iframe", "noembed", "noframes", "noscript", "plaintext", "script", "style", "textarea", "title", "xmp"
     )));
+
+    /*
+     * Sequences at which browsers end a comment: "-->" and "--!>" anywhere in its text, or ">" and
+     * "->" right after the opening "<!--" ("<!-->", "<!--->"). NekoHTML only ends a comment at "-->",
+     * so a preserved comment holding any of the others would be closed early by the browser and the
+     * rest of its content would be interpreted as markup (mXSS).
+     */
+    private static final Pattern COMMENT_ENDINGS = Pattern.compile("^-?>|--!?>");
+
+    /*
+     * Cuts the text of a preserved comment where a browser would end the comment, so that none of
+     * its content can get out of the serialized comment.
+     */
+    static String truncateAtCommentEnding(String commentText) {
+        Matcher matcher = COMMENT_ENDINGS.matcher(commentText);
+        return matcher.find() ? commentText.substring(0, matcher.start()) : commentText;
+    }
 
     static {
         Attribute paramNameAttr = new Attribute("name", Arrays.asList(Policy.ANYTHING_REGEXP), Collections.<String>emptyList(), null, null );
